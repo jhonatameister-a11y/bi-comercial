@@ -1,0 +1,19 @@
+{
+  "name": "bi-comercial-v4",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.2.17",
+    "@neondatabase/serverless": "1.0.1",
+    "next": "^15.5.29",
+    "react": "19.2",
+    "react-dom": "19.2"
+  },
+  "devDependencies": {
+    "vercel": "^65.11.0"
+  }
+}
