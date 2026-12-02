@@ -16,7 +16,7 @@ export default async function Redefinir({ searchParams }) {
   return (
     <div className="auth">
       <div className="card stack">
-        <div className="brand"><span className="v4">V4</span> CARVALHO &amp; CO</div>
+        <div className="brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /> CARVALHO &amp; CO</div>
         <h1>Nova senha</h1>
         {!t ? (
           <>
