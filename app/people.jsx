@@ -227,7 +227,8 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
   const left = cal.days.filter((x) => x >= today).length;
   const stats = (u) => {
     const r = d.byUser[u.id] || {};
-    const rr = u.role === 'closer' ? d.team.rr - gerRR : r.rr || 0;
+    // Com a Base de Negociações preenchida no mês, o SAL de cada closer vem de lá (reunião acontecida).
+    const rr = d.sal?.has ? d.sal.byUser[u.id] || 0 : u.role === 'closer' ? d.team.rr - gerRR : r.rr || 0;
     const ns = u.role === 'closer' ? d.team.noshow - gerNS : r.noshow || 0;
     const mine = d.sales.filter((x) => x.closer_id === u.id);
     const ot = mine.reduce((a, x) => a + Number(x.one_time || 0), 0);
@@ -261,7 +262,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
             </div>
             <div className="grid ic-grid">
               <ICard label="Caixa M1" v={s.ot} goal={g.faturamento} today={s.otHoje} left={left} fmt={brl} />
-              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={t.rr || 0} left={left} />
+              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={d.sal?.has ? d.sal.byUserDay[`${sel.id}|${today}`] || 0 : t.rr || 0} left={left} />
               <ICard label="Vendas" v={s.vendas} goal={g.vendas} today={s.vHoje} left={left} />
               <ICard label="Conversão" rate={s.conv} note={`${num(s.vendas)} vendas ÷ ${num(s.rr)} realizadas`} />
               <ICard label="Recomendações" v={s.rec} goal={g.recomendacoes} today={t.recomendacoes || 0} left={left} />
@@ -379,7 +380,8 @@ export async function PeoplePage({ searchParams, kind }) {
         const ger = new Set(d.users.filter((u) => u.role === 'gerente').map((u) => u.id));
         const byDay = {};
         for (const x of d.sales) if (ids.has(x.closer_id)) { const o = (byDay[x.date] ||= {}); o.vendas = (o.vendas || 0) + 1; o.caixa = (o.caixa || 0) + Number(x.one_time || 0); }
-        for (const e of d.entries || []) if (!ger.has(e.user_id)) { const o = (byDay[e.date] ||= {}); o.rr = (o.rr || 0) + (e.rr || 0); }
+        if (d.sal?.has) { for (const k of Object.keys(d.sal.byUserDay)) { const [uid, dt] = k.split('|'); if (ids.has(Number(uid))) { const o = (byDay[dt] ||= {}); o.rr = (o.rr || 0) + d.sal.byUserDay[k]; } } }
+        else for (const e of d.entries || []) if (!ger.has(e.user_id)) { const o = (byDay[e.date] ||= {}); o.rr = (o.rr || 0) + (e.rr || 0); }
         const goal = (k) => list.reduce((a, u) => a + (d.goals[u.id]?.[k] || 0), 0);
         return (
           <>
