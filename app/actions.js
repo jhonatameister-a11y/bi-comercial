@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { query } from '@/lib/db';
 import { checkPassword, endSession, hashPassword, requireAdmin, requireUser, startSession } from '@/lib/auth';
-import { CHANNELS, ENTRY_FIELDS, GOAL_METRICS, LOST_REASONS, ROLES, STAGE, shiftMonth, todayBR, validMonth } from '@/lib/calc';
+import { CHANNELS, CHANNEL_FIELDS, NO_CHANNEL, ENTRY_FIELDS, GOAL_METRICS, LOST_REASONS, ROLES, STAGE, shiftMonth, todayBR, validMonth } from '@/lib/calc';
 
 const int = (v) => Math.max(0, parseInt(v, 10) || 0);
 const money = (v) => {
@@ -46,8 +46,21 @@ export async function saveEntry(form) {
   const userId = me.is_admin ? Number(form.get('user_id')) || me.id : me.id;
   const date = String(form.get('date'));
   if (!isDate(date)) throw new Error('Data inválida');
-  const vals = ENTRY_FIELDS.map(([k]) => int(form.get(k)));
+  // Lançamento por canal: o total da pessoa em leads/SQL/marcadas/realizadas/no-show é a soma das linhas.
+  const chRows = form.getAll('ch_name').map((c, i) => ({ c: String(c), v: Object.fromEntries(CHANNEL_FIELDS.map(([k]) => [k, int(form.get(`ch_${i}_${k}`))])) }))
+    .filter((r) => r.c === NO_CHANNEL || CHANNELS.some((x) => x.name === r.c));
+  const chNames = chRows.map((r) => r.c);
+  const sums = chNames.length ? Object.fromEntries(CHANNEL_FIELDS.map(([k]) => [k, chRows.reduce((a, r) => a + r.v[k], 0)])) : {};
+  const vals = ENTRY_FIELDS.map(([k]) => (k in sums ? sums[k] : int(form.get(k))));
   const cols = ENTRY_FIELDS.map(([k]) => k);
+  if (chNames.length) {
+    await query('DELETE FROM channel_entries WHERE user_id=$1 AND date=$2', [userId, date]);
+    for (const r of chRows) {
+      if (!CHANNEL_FIELDS.some(([k]) => r.v[k])) continue;
+      await query(`INSERT INTO channel_entries (user_id, date, channel, ${CHANNEL_FIELDS.map(([k]) => k).join(',')}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [userId, date, r.c, ...CHANNEL_FIELDS.map(([k]) => r.v[k])]);
+    }
+  }
   const note = String(form.get('note') || '').trim().slice(0, 500) || null;
   await query(
     `INSERT INTO entries (user_id, date, ${cols.join(',')}, note, updated_by, updated_at)
@@ -67,7 +80,7 @@ export async function addSale(form) {
   const client = String(form.get('client') || '').trim();
   const recurring = money(form.get('recurring'));
   const oneTime = money(form.get('one_time'));
-  const months = [6, 12].includes(Number(form.get('months'))) ? Number(form.get('months')) : null;
+  const months = [1, 6, 12].includes(Number(form.get('months'))) ? Number(form.get('months')) : null;
   const rrDate = isDate(String(form.get('rr_date'))) ? String(form.get('rr_date')) : null;
   // M1 = o que entra no caixa no mês: 1ª mensalidade + one time.
   const value = recurring + oneTime;
@@ -77,7 +90,7 @@ export async function addSale(form) {
   }
   let sdr = Number(form.get('sdr_id')) || null;
   if (!sdr) {
-    const users = await query('SELECT id, channels FROM users WHERE active ORDER BY sort');
+    const users = await query('SELECT id, channels FROM users WHERE active AND role <> \'dev\' ORDER BY sort');
     sdr = users.find((u) => u.channels.split(',').includes(channel))?.id || null;
   }
   const closer = Number(form.get('closer_id')) || me.id;
@@ -92,6 +105,15 @@ export async function addSale(form) {
   }
   revalidatePath('/', 'layout');
   redirect(`/vendas?month=${date.slice(0, 7)}&ok=${id ? 'edit' : '1'}`);
+}
+
+export async function toggleCancelSale(form) {
+  const me = await requireUser();
+  const id = Number(form.get('id'));
+  const [s] = await query('SELECT created_by, date FROM sales WHERE id=$1', [id]);
+  if (s && (me.is_admin || s.created_by === me.id)) await query('UPDATE sales SET canceled = NOT canceled WHERE id=$1', [id]);
+  revalidatePath('/', 'layout');
+  redirect(`/vendas?month=${s ? s.date.slice(0, 7) : ''}`);
 }
 
 export async function deleteSale(form) {
@@ -149,32 +171,40 @@ export async function saveUser(form) {
   const name = String(form.get('name') || '').trim();
   const emailRaw = String(form.get('email') || '').trim().toLowerCase();
   const email = emailRaw || null;
-  const role = String(form.get('role'));
+  // Funções marcadas (closer / pré-vendas / desenvolvedor). O "role" interno segue derivado delas:
+  // quem não é closer nem pré-vendas sai das métricas de vendas (dev).
+  const funcs = form.getAll('funcs').filter((f) => ['closer', 'pre', 'dev'].includes(f));
+  const [prev] = id ? await query('SELECT role FROM users WHERE id=$1', [id]) : [];
+  const role = funcs.includes('pre') ? (['sdr', 'bdr', 'gerente'].includes(prev?.role) ? prev.role : 'sdr')
+    : funcs.includes('closer') ? 'closer' : 'dev';
   const channels = form.getAll('channels').join(',');
-  const isAdmin = form.get('is_admin') === 'on';
+  const isAdmin = form.getAll('funcs').includes('admin');
+  const photoRaw = String(form.get('photo') || '');
+  const photo = photoRaw.startsWith('data:image/') && photoRaw.length < 3500000 ? photoRaw : null;
+  const photoPos = /^[\d.]+ [\d.]+ [\d.]+$/.test(String(form.get('photo_pos') || '')) ? String(form.get('photo_pos')) : '50 50 1';
   const active = form.get('active') === 'on';
   const pw = String(form.get('password') || '');
-  if (!name || !(role in ROLES)) redirect('/admin?err=usuario');
+  if (!name || !(role in ROLES)) redirect('/usuarios?err=usuario');
   if (email) {
     const [dup] = await query('SELECT id FROM users WHERE LOWER(email)=$1 AND id IS DISTINCT FROM $2', [email, id]);
-    if (dup) redirect(`/admin?err=email&who=${encodeURIComponent(name)}#usuarios`);
+    if (dup) redirect(`/usuarios?err=email&who=${encodeURIComponent(name)}#usuarios`);
   }
   let uid = id;
   if (id) {
-    await query('UPDATE users SET name=$1, email=$2, role=$3, channels=$4, is_admin=$5, active=$6 WHERE id=$7',
-      [name, email, role, channels, isAdmin, active, id]);
+    await query('UPDATE users SET name=$1, email=$2, role=$3, channels=$4, is_admin=$5, active=$6, funcs=$8, photo=$9, photo_pos=$10 WHERE id=$7',
+      [name, email, role, channels, isAdmin, active, id, funcs.join(','), photo, photoPos]);
   } else {
     const [{ n }] = await query('SELECT COALESCE(MAX(sort),0)+1 AS n FROM users');
-    const [r] = await query('INSERT INTO users (name, email, role, channels, is_admin, active, sort) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [name, email, role, channels, isAdmin, active, n]);
+    const [r] = await query('INSERT INTO users (name, email, role, channels, is_admin, active, sort, funcs, photo, photo_pos) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id',
+      [name, email, role, channels, isAdmin, active, n, funcs.join(','), photo, photoPos]);
     uid = r.id;
   }
   if (pw) {
-    if (pw.length < 6) redirect(`/admin?err=senha&who=${encodeURIComponent(name)}#usuarios`);
+    if (pw.length < 6) redirect(`/usuarios?err=senha&who=${encodeURIComponent(name)}#usuarios`);
     await query('UPDATE users SET pass=$1 WHERE id=$2', [hashPassword(pw), uid]);
   }
   revalidatePath('/', 'layout');
-  redirect(`/admin?ok=usuario&who=${encodeURIComponent(name)}${pw ? '&pw=1' : ''}#usuarios`);
+  redirect(`/usuarios?ok=usuario&who=${encodeURIComponent(name)}${pw ? '&pw=1' : ''}#usuarios`);
 }
 
 export async function changeOwnPassword(form) {
@@ -194,7 +224,7 @@ export async function saveDeal(form) {
   const client = String(form.get('client') || '').trim();
   const recurring = money(form.get('recurring'));
   const oneTime = money(form.get('one_time'));
-  const months = [6, 12].includes(Number(form.get('months'))) ? Number(form.get('months')) : null;
+  const months = [1, 6, 12].includes(Number(form.get('months'))) ? Number(form.get('months')) : null;
   const channel = String(form.get('channel'));
   const stage = String(form.get('stage'));
   const rrDate = isDate(String(form.get('rr_date'))) ? String(form.get('rr_date')) : null;
@@ -205,7 +235,7 @@ export async function saveDeal(form) {
   }
   let sdr = Number(form.get('sdr_id')) || null;
   if (!sdr) {
-    const users = await query('SELECT id, channels FROM users WHERE active ORDER BY sort');
+    const users = await query('SELECT id, channels FROM users WHERE active AND role <> \'dev\' ORDER BY sort');
     sdr = users.find((u) => u.channels.split(',').includes(channel))?.id || null;
   }
   const closer = Number(form.get('closer_id')) || me.id;
@@ -319,4 +349,13 @@ export async function saveBulk(form) {
   }
   revalidatePath('/', 'layout');
   redirect(`/historico/lote?month=${month}&user=${userId}&ok=${saved}`);
+}
+
+export async function syncSheets(form) {
+  await requireAdmin();
+  const month = validMonth(form.get('month'));
+  const { syncMonth } = await import('@/lib/sheets');
+  await syncMonth(month, { force: true });
+  revalidatePath('/', 'layout');
+  redirect(`/admin?month=${month}&sync=1`);
 }

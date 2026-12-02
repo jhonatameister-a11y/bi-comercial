@@ -11,6 +11,7 @@ const ICONS = {
   '/pipeline': 'M3 4h18l-7 8v6l-4 2v-8z',
   '/vendas': 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
   '/historico': 'M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+  '/usuarios': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   '/admin': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
 };
 
@@ -21,15 +22,15 @@ export function Shell({ user, active, children }) {
     ['/pre-vendas', 'Pré-vendas'],
     ['/lancar', 'Lançar dia'],
     ['/pipeline', 'Pipeline'],
-    ['/vendas', 'Vendas'],
+    ['/vendas', 'Lançar vendas'],
     ['/historico', 'Histórico'],
-    ...(user.is_admin ? [['/admin', 'Metas & usuários']] : []),
+    ...(user.is_admin ? [['/admin', 'Metas'], ['/usuarios', 'Usuários']] : []),
   ];
   return (
     <div className="app">
       <aside className="side" aria-label="Menu">
         <div className="side-head">
-          <Link href="/" className="brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /><span>CARVALHO &amp; CO<small>BI Comercial</small></span></Link>
+          <Link href="/" className="brand"><span className="v4">V4</span><span>CARVALHO &amp; CO<small>BI Comercial</small></span></Link>
           <SideToggle className="in-side" label="Fechar menu" />
         </div>
         <SideNav>
@@ -49,7 +50,7 @@ export function Shell({ user, active, children }) {
       <div className="content">
         <header className="top">
           <SideToggle label="Abrir/fechar menu" />
-          <Link href="/" className="brand top-brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /> BI Comercial</Link>
+          <Link href="/" className="brand top-brand"><span className="v4">V4</span> BI Comercial</Link>
         </header>
         <main>{children}</main>
       </div>
