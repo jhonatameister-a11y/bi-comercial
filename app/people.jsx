@@ -1,6 +1,7 @@
 import { requireUser } from '@/lib/auth';
 import { loadMonth } from '@/lib/data';
 import { ROLES, brl, calendar, num, pctf, todayBR, validMonth } from '@/lib/calc';
+import Link from 'next/link';
 import { MonthNav, Shell } from './ui';
 
 const Prog = ({ v, goal }) => {
@@ -147,8 +148,8 @@ function Individual({ d, list, sp, month, cal }) {
     <div className="section indiv" style={{ marginTop: 8 }}>
       <h2 className="sec-title">Acompanhamento individual</h2>
       <div className="seg-tabs">
-        <a className={view === 'individual' ? 'on' : ''} href={href({ view: 'individual', sdr: sel.id })}>Individual</a>
-        <a className={view === 'comparar' ? 'on' : ''} href={href({ view: 'comparar' })}>Comparar</a>
+        <Link scroll={false} className={view === 'individual' ? 'on' : ''} href={href({ view: 'individual', sdr: sel.id })}>Individual</Link>
+        <Link scroll={false} className={view === 'comparar' ? 'on' : ''} href={href({ view: 'comparar' })}>Comparar</Link>
       </div>
       {view === 'individual' ? (() => {
         const s = stats(sel), g = d.goals[sel.id] || {}, t = todayOf(sel);
@@ -161,7 +162,7 @@ function Individual({ d, list, sp, month, cal }) {
               <div className="sp-l">SDR selecionado</div>
               <details className="sp-dd">
                 <summary><Av u={sel} /><b>{sel.name}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg></summary>
-                <div className="sp-menu">{list.map((u) => <a key={u.id} href={href({ view: 'individual', sdr: u.id })} className={u.id === sel.id ? 'on' : ''}><Av u={u} />{u.name}</a>)}</div>
+                <div className="sp-menu">{list.map((u) => <Link scroll={false} key={u.id} href={href({ view: 'individual', sdr: u.id })} className={u.id === sel.id ? 'on' : ''}><Av u={u} />{u.name}</Link>)}</div>
               </details>
             </div>
             <div className="grid ic-grid seven">
@@ -203,7 +204,7 @@ function Individual({ d, list, sp, month, cal }) {
                 const c = (v, gl) => <td>{num(v)}{gl ? <small> / {num(gl)}</small> : null}</td>;
                 return (
                   <tr key={u.id}>
-                    <td><a href={href({ view: 'individual', sdr: u.id })} className="cmp-u"><Av u={u} />{u.name}</a></td>
+                    <td><Link scroll={false} href={href({ view: 'individual', sdr: u.id })} className="cmp-u"><Av u={u} />{u.name}</Link></td>
                     {c(s.leads, g.leads)}{c(s.lig, g.ligacoes)}{c(s.con, g.conexoes)}<td>{pctf(s.conRate)}</td>
                     {c(s.rm, g.rm)}<td>{pctf(s.marRate)}</td>{c(s.rr, g.rr)}<td>{num(s.r.noshow || 0)}</td><td>{num(s.vendas)}</td>
                   </tr>
@@ -242,8 +243,8 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
     <div className="section indiv" style={{ marginTop: 8 }}>
       <h2 className="sec-title">Acompanhamento individual</h2>
       <div className="seg-tabs">
-        <a className={view === 'individual' ? 'on' : ''} href={href({ view: 'individual', closer: sel.id })}>Individual</a>
-        <a className={view === 'comparar' ? 'on' : ''} href={href({ view: 'comparar' })}>Comparar</a>
+        <Link scroll={false} className={view === 'individual' ? 'on' : ''} href={href({ view: 'individual', closer: sel.id })}>Individual</Link>
+        <Link scroll={false} className={view === 'comparar' ? 'on' : ''} href={href({ view: 'comparar' })}>Comparar</Link>
       </div>
       {view === 'individual' ? (() => {
         const s = stats(sel), g = d.goals[sel.id] || {}, t = todayE(sel);
@@ -255,7 +256,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
               <div className="sp-l">Closer selecionado</div>
               <details className="sp-dd">
                 <summary><Av u={sel} /><b>{sel.name}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg></summary>
-                <div className="sp-menu">{list.map((u) => <a key={u.id} href={href({ view: 'individual', closer: u.id })} className={u.id === sel.id ? 'on' : ''}><Av u={u} />{u.name}</a>)}</div>
+                <div className="sp-menu">{list.map((u) => <Link scroll={false} key={u.id} href={href({ view: 'individual', closer: u.id })} className={u.id === sel.id ? 'on' : ''}><Av u={u} />{u.name}</Link>)}</div>
               </details>
             </div>
             <div className="grid ic-grid">
@@ -287,7 +288,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
                 const s = stats(u), g = d.goals[u.id] || {};
                 return (
                   <tr key={u.id}>
-                    <td><a href={href({ view: 'individual', closer: u.id })} className="cmp-u"><Av u={u} />{u.name}</a></td>
+                    <td><Link scroll={false} href={href({ view: 'individual', closer: u.id })} className="cmp-u"><Av u={u} />{u.name}</Link></td>
                     <td>{num(s.rr)}</td><td>{num(s.prop)}</td><td>{num(s.vendas)}{g.vendas ? <small> / {num(g.vendas)}</small> : null}</td><td>{pctf(s.conv)}</td>
                     <td>{brl(s.ot)}{g.faturamento ? <small> / {brl(g.faturamento)}</small> : null}</td><td>{s.ticket == null ? '—' : brl(s.ticket)}</td>
                     <td>{num(s.rec)}{g.recomendacoes ? <small> / {num(g.recomendacoes)}</small> : null}</td><td>{num(s.ns)}</td><td>{brl(s.com)}</td>
