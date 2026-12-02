@@ -11,7 +11,7 @@ export default async function Historico({ searchParams }) {
   const user = await requireUser();
   const sp = await searchParams;
   const month = validMonth(sp.month);
-  const people = user.is_admin ? await query('SELECT id, name FROM users WHERE active ORDER BY sort, id') : [];
+  const people = user.is_admin ? await query('SELECT id, name FROM users WHERE active AND role <> \'dev\' ORDER BY sort, id') : [];
   const rows = await query(
     `SELECT e.*, u.name, ub.name AS by_name FROM entries e JOIN users u ON u.id=e.user_id
      LEFT JOIN users ub ON ub.id=e.updated_by WHERE e.date LIKE $1 ORDER BY e.date DESC, u.sort`, [`${month}-%`]);

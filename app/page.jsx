@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { cycleStats, loadMonth, loadPipeline, noshowRate } from '@/lib/data';
-import { CHANNELS, GOAL_METRICS, ROLES, addDays, booking, brl, brlK, calendar, fmtDate, num, pace, pctf, prevBusinessDay, todayBR, validMonth, weekOf } from '@/lib/calc';
+import { CHANNELS, NO_CHANNEL, ORIGENS, GOAL_METRICS, ROLES, addDays, booking, brl, brlK, calendar, fmtDate, num, pace, pctf, prevBusinessDay, todayBR, validMonth, weekOf } from '@/lib/calc';
 import { Kpi, MonthNav, Shell, status } from './ui';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export default async function Dashboard({ searchParams }) {
     loadMonth(month),
     loadPipeline(month),
     // Ciclo de venda: janela móvel de ~4 meses para a média não oscilar com poucas vendas.
-    query('SELECT date, rr_date, channel FROM sales WHERE rr_date IS NOT NULL AND date >= $1 AND date <= $2', [since, `${month}-31`]),
+    query('SELECT date, rr_date, channel FROM sales WHERE NOT canceled AND rr_date IS NOT NULL AND date >= $1 AND date <= $2', [since, `${month}-31`]),
     query('SELECT channel, stage FROM deals WHERE rr_date LIKE $1', [`${month}-%`]),
     query('SELECT user_id FROM entries WHERE date=$1', [lastBD]),
   ]);
@@ -102,20 +102,21 @@ export default async function Dashboard({ searchParams }) {
       {missing.length > 0 && (
         <div className="alert">Sem lançamento em {fmtDate(lastBD)}: <strong>{missing.map((u) => u.name).join(', ')}</strong>. <Link href={`/lancar?date=${lastBD}`} style={{ textDecoration: 'underline' }}>Lançar agora</Link></div>
       )}
-      {!d.hasTeamGoal && <div className="notice err">Este mês ainda não tem metas cadastradas.{user.is_admin && ' Cadastre em “Metas & usuários”.'}</div>}
+      {!d.hasTeamGoal && <div className="notice err">Este mês ainda não tem metas cadastradas.{user.is_admin && ' Cadastre em “Metas”.'}</div>}
 
       <div className="section" style={{ marginTop: 0 }}>
         <h2>Dash geral · Taxas de CRs</h2>
         <div className="grid cr-grid">
           {[
-            ['CR1', 'SQL → reunião marcada', team.rm, team.leads, teamGoal.rm],
-            ['CR2', 'Marcada → realizada', team.rr, team.rm, teamGoal.rr],
-            ['CR3', 'Reunião realizada (comparecimento)', team.rr, team.rr + team.noshow, teamGoal.rr],
-            ['CR4', 'Reunião realizada → venda', team.vendas, team.rr, teamGoal.vendas, true],
-          ].map(([k, l, n, base, goal, hi]) => (
+            ['CR1', 'Lead → SQL', team.mql, team.leads, teamGoal.mql, false, 'SQL'],
+            ['CR2', 'SQL → marcada', team.rm, team.mql, teamGoal.rm, false, 'MARCADAS'],
+            ['CR3', 'Marcada → realizada', team.rr, team.rm, teamGoal.rr, false, 'SAL'],
+            ['CR4', 'Realizada → venda', team.vendas, team.rr, teamGoal.vendas, true, 'WON'],
+          ].map(([k, l, n, base, goal, hi, stage]) => (
             <div key={k} className={`card cr${hi ? ' hi' : ''}`}>
               <div className="cr-k">{k}</div>
               <div className="cr-l">{l}</div>
+              <div className="cr-stage">{stage}</div>
               <div className="cr-n">{num(n)}</div>
               <div className="cr-p">{pctf(base ? n / base : null)}</div>
               <div className="cr-b">{goal ? `${num(n)} de ${num(goal)} da meta` : 'sem meta'}</div>
@@ -138,51 +139,30 @@ export default async function Dashboard({ searchParams }) {
 
       <div className="section">
         <h2>Atividade do funil geral</h2>
-        <div className="grid funnel">
+        <div className="grid funnel nine">
           {[
-            ['Leads', 'leads'], ['Ligações', 'ligacoes'], ['Conexões', 'conexoes'], ['Agendadas', 'rm'], ['Realizadas', 'rr'], ['Vendas', 'vendas'], ['Recomendações', 'recomendacoes'],
+            ['Leads', 'leads'], ['SQL', 'mql'], ['Ligações', 'ligacoes'], ['Conexões', 'conexoes'], ['Agendadas', 'rm'], ['Realizadas', 'rr'], ['No-show', 'noshow'], ['Vendas', 'vendas'], ['Recomendações', 'recomendacoes'],
           ].map(([label, k], i) => (
             <div className="card cr fn" key={k}>
               <div className="cr-l">{i + 1}. {label}</div>
               <div className="cr-n">{num(team[k])}</div>
-              <div className="cr-b">{teamGoal[k] ? `${num(team[k])} de ${num(teamGoal[k])} da meta` : 'sem meta'}</div>
-              <Prog v={team[k]} goal={teamGoal[k]} />
+              {k === 'noshow' ? (
+                <>
+                  <div className="cr-b">{team.rr + team.noshow ? `${pctf(team.noshow / (team.rr + team.noshow))} reuniões` : 'sem reuniões'}</div>
+                  <div className="cr-pg">{teamGoal.noshow ? <span>máx. {num(teamGoal.noshow)}</span> : null}</div>
+                </>
+              ) : (
+                <>
+                  <div className="cr-b">{teamGoal[k] ? `${num(team[k])} de ${num(teamGoal[k])} da meta` : 'sem meta'}</div>
+                  <Prog v={team[k]} goal={teamGoal[k]} />
+                </>
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      <div className="section card">
-        <h2>Conversão por canal</h2>
-        <div className="tbl">
-          <table>
-            <thead><tr><th>Canal</th><th>Origem</th><th className="n">Leads</th><th className="n">RM</th><th className="n">RR</th><th className="n">No-show</th><th className="n">Oport.</th><th className="n">Vendas</th><th className="n">Lead→venda</th><th className="n">RR→venda</th><th className="n">Win rate</th><th className="n">Ticket</th><th className="n">Booking</th><th className="n">M1</th><th className="n">Ciclo</th></tr></thead>
-            <tbody>
-              {byChannel.map((c) => (
-                <tr key={c.name}>
-                  <td>{c.name}</td><td className="muted">{c.group}</td>
-                  {c.act ? <><td className="n">{c.act.leads}</td><td className="n">{c.act.rm}</td><td className="n">{c.act.rr}</td><td className="n">{pctf(noshowRate(c.act))}</td></>
-                    : <td className="n muted" colSpan={4} title="Quem cuida deste canal também cuida de outros, então a atividade diária não é separada por canal.">compartilhado</td>}
-                  <td className="n">{c.deals}</td>
-                  <td className="n">{c.n}</td>
-                  <td className="n">{c.act?.leads ? pctf(c.n / c.act.leads) : '—'}</td>
-                  <td className="n">{c.rrBase ? pctf(c.n / c.rrBase) : '—'}</td>
-                  <td className="n">{pctf(c.win)}</td>
-                  <td className="n">{c.n ? brl(c.total / c.n) : '—'}</td>
-                  <td className="n">{brl(c.book)}</td><td className="n">{brl(c.total)}</td>
-                  <td className="n">{c.cycle.avg == null ? '—' : `${num(c.cycle.avg)}d`}</td>
-                </tr>
-              ))}
-              {['Inbound', 'Outbound'].map((g) => {
-                const l = byChannel.filter((c) => c.group === g);
-                const n = l.reduce((s, c) => s + c.n, 0), t = l.reduce((s, c) => s + c.total, 0), b = l.reduce((s, c) => s + c.book, 0);
-                return <tr key={g}><td><strong>Total {g}</strong></td><td colSpan={6} /><td className="n"><strong>{n}</strong></td><td colSpan={3} /><td className="n">{n ? brl(t / n) : '—'}</td><td className="n"><strong>{brl(b)}</strong></td><td className="n"><strong>{brl(t)}</strong></td><td /></tr>;
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="sub">Leads/RM/RR vêm do lançamento diário de quem cuida só daquele canal. Oport. = oportunidades do pipeline com reunião realizada no mês. RR→venda usa o RR do lançamento ou, se não houver, as oportunidades. Win rate = ganhas ÷ (ganhas + perdidas) no pipeline.</p>
-      </div>
+      <ChannelTable d={d} />
     </Shell>
   );
 }
@@ -215,5 +195,74 @@ function Cumulative({ cal, byDay, goal }) {
       </svg>
       <div className="legend"><span><i style={{ background: '#e50914' }} />Realizado</span><span><i style={{ background: '#9a9aa2' }} />Pace ideal até a meta</span></div>
     </>
+  );
+}
+
+// Funil de ponta a ponta por sub-origem: atividade vem do "Lançar dia" por canal; vendas/receita das vendas lançadas.
+function ChannelTable({ d }) {
+  const F = ['leads', 'mql', 'rm', 'rr', 'noshow'];
+  const blank = () => ({ ...Object.fromEntries(F.map((k) => [k, 0])), won: 0, fee: 0, ot: 0, tcv: 0 });
+  const add = (a, b) => { for (const k of Object.keys(a)) a[k] += b[k] || 0; return a; };
+  const names = [...new Set([...CHANNELS.map((c) => c.name), ...d.chEntries.map((r) => r.channel), ...d.sales.map((s) => s.channel)])];
+  const rows = names.map((name) => {
+    const meta = CHANNELS.find((c) => c.name === name);
+    const r = blank();
+    for (const e of d.chEntries) if (e.channel === name) F.forEach((k) => { r[k] += e[k] || 0; });
+    for (const s of d.sales) if (s.channel === name) {
+      r.won += 1; r.fee += Number(s.recurring || 0); r.ot += Number(s.one_time || 0);
+      r.tcv += Number(s.recurring || 0) * (s.months || 0) + Number(s.one_time || 0);
+    }
+    return { name, sub: meta?.sub || (name === NO_CHANNEL ? 'Sem canal' : name), origem: meta?.origem || (name === NO_CHANNEL ? '—' : 'Canal antigo'), r };
+  });
+  const active = rows.filter((x) => Object.values(x.r).some(Boolean)).sort((a, b) => b.r.won - a.r.won || b.r.leads - a.r.leads);
+  const idle = rows.length - active.length;
+  const total = active.reduce((a, x) => add(a, x.r), blank());
+  const rate = (n, b) => (b ? n / b : null);
+  const crs = (r) => ({ cr1: rate(r.mql, r.leads), cr2: rate(r.rm, r.mql), cr3: rate(r.rr, r.rm), cr4: rate(r.won, r.rr), hit: rate(r.won, r.leads), ns: rate(r.noshow, r.rr + r.noshow) });
+  const T = crs(total);
+  // Cor de cada taxa comparada à média do time no mês (no-show: quanto menor, melhor).
+  const tone = (v, ref, inverse) => (v == null || ref == null ? '' : (inverse ? v <= ref : v >= ref) ? 'c-good' : (inverse ? v <= ref * 1.3 : v >= ref * 0.7) ? 'c-warn' : 'c-badr');
+  const Pct = ({ v, k, inverse }) => <td className={`n ${tone(v, T[k], inverse)}`}>{v == null ? '—' : pctf(v)}</td>;
+  const Row = ({ label, origem, r, strong }) => {
+    const c = crs(r);
+    return (
+      <tr className={strong ? 'total' : ''}>
+        <td>{strong ? <strong>{label}</strong> : label}</td><td className="muted">{origem}</td>
+        <td className="n">{num(r.leads)}</td><Pct v={c.cr1} k="cr1" /><td className="n">{num(r.mql)}</td>
+        <Pct v={c.cr2} k="cr2" /><td className="n">{num(r.rm)}</td>
+        <Pct v={c.cr3} k="cr3" /><td className="n">{num(r.rr)}</td>
+        <Pct v={c.cr4} k="cr4" /><td className={`n ${r.won ? 'c-won' : 'muted'}`}>{num(r.won)}</td>
+        <Pct v={c.hit} k="hit" /><Pct v={c.ns} k="ns" inverse />
+        <td className={`n ${r.fee ? '' : 'muted'}`}>{brl(r.fee)}</td><td className={`n ${r.ot ? '' : 'muted'}`}>{brl(r.ot)}</td>
+        <td className="n">{brl(r.fee + r.ot)}</td><td className="n">{brl(r.tcv)}</td>
+        <td className="n">{r.won ? brl((r.fee + r.ot) / r.won) : '—'}</td>
+      </tr>
+    );
+  };
+  return (
+    <div className="section card">
+      <h2>Conversão por canal · sub-origem</h2>
+      <div className="tbl">
+        <table className="ch-table">
+          <thead><tr>
+            <th>Sub-origem</th><th>Origem</th><th className="n">Leads</th><th className="n">CR1</th><th className="n">SQL</th><th className="n">CR2</th><th className="n">Marcadas</th>
+            <th className="n">CR3</th><th className="n">SAL</th><th className="n">CR4</th><th className="n">Won</th><th className="n">Hit rate</th><th className="n">No-show</th>
+            <th className="n">Fee</th><th className="n">One time</th><th className="n">Receita total</th><th className="n">TCV</th><th className="n">Ticket</th>
+          </tr></thead>
+          <tbody>
+            {active.map((x) => <Row key={x.name} label={x.sub} origem={x.origem} r={x.r} />)}
+            {!active.length && <tr><td colSpan={18} className="muted">Nenhum lançamento por canal nem venda neste mês.</td></tr>}
+          </tbody>
+          <tfoot>
+            {ORIGENS.map((o) => {
+              const l = active.filter((x) => x.origem === o);
+              return l.length ? <Row key={o} label={`Total ${o}`} origem={o === 'Outbound' ? 'Outbound' : 'Inbound'} r={l.reduce((a, x) => add(a, x.r), blank())} strong /> : null;
+            })}
+            <Row label="TOTAL" origem="" r={total} strong />
+          </tfoot>
+        </table>
+      </div>
+      <p className="sub">CR1 = SQL ÷ leads · CR2 = marcadas ÷ SQL · CR3 = realizadas ÷ marcadas · CR4 = won ÷ SAL · hit rate = won ÷ leads. Cores comparam com a média do time no mês. Fee = recorrente mensal · TCV = fee × meses + one time.{idle ? ` ${idle} canais sem movimento no mês não aparecem.` : ''}</p>
+    </div>
   );
 }

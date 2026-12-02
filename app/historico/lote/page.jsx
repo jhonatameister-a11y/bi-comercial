@@ -13,7 +13,7 @@ export default async function Lote({ searchParams }) {
   const user = await requireAdmin();
   const sp = await searchParams;
   const month = validMonth(sp.month);
-  const users = await query('SELECT id, name FROM users WHERE active ORDER BY sort, id');
+  const users = await query('SELECT id, name FROM users WHERE active AND role <> \'dev\' ORDER BY sort, id');
   const userId = Number(sp.user) || users[0]?.id;
   const target = users.find((u) => u.id === userId);
   const rows = await query('SELECT * FROM entries WHERE user_id=$1 AND date LIKE $2', [userId, `${month}-%`]);

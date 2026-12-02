@@ -2,14 +2,14 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import { loadMonth, loadPipeline } from '@/lib/data';
-import { CHANNELS, LOST_REASONS, STAGE, STAGES, brl, brlK, dealM1, fmtDate, pctf, todayBR, validMonth } from '@/lib/calc';
+import { CHANNELS, ORIGENS, LOST_REASONS, STAGE, STAGES, brl, brlK, dealM1, fmtDate, pctf, todayBR, validMonth } from '@/lib/calc';
 import { loseDeal, moveDeal, removeDeal, saveDeal, winDeal } from '../actions';
 import { MonthNav, Shell } from '../ui';
 
 export const dynamic = 'force-dynamic';
 
 const OK = { novo: 'Oportunidade criada.', edit: 'Oportunidade atualizada.', ganho: 'Ganho! A venda já foi registrada em “Vendas”.', perdido: 'Oportunidade marcada como perdida.' };
-const ERR = { deal: 'Preencha cliente, canal, etapa, previsão de fechamento e ao menos um valor.', motivo: 'Escolha o motivo da perda.', meses: 'Defina o contrato (6 ou 12 meses) antes de marcar como ganho.' };
+const ERR = { deal: 'Preencha cliente, canal, etapa, previsão de fechamento e ao menos um valor.', motivo: 'Escolha o motivo da perda.', meses: 'Defina o contrato (1, 6 ou 12 meses) antes de marcar como ganho.' };
 
 export default async function Pipeline({ searchParams }) {
   const user = await requireUser();
@@ -17,7 +17,7 @@ export default async function Pipeline({ searchParams }) {
   const month = validMonth(sp.month);
   const today = todayBR();
   const [users, pipe, m] = await Promise.all([
-    query('SELECT id, name, role FROM users WHERE active ORDER BY sort, id'),
+    query('SELECT id, name, role FROM users WHERE active AND role <> \'dev\' ORDER BY sort, id'),
     loadPipeline(month),
     loadMonth(month),
   ]);
@@ -87,7 +87,7 @@ export default async function Pipeline({ searchParams }) {
           <label>Recorrente mensal (R$)<input name="recurring" inputMode="decimal" placeholder="8.000,00" defaultValue={f.recurring ? Number(f.recurring).toLocaleString('pt-BR') : ''} /></label>
           <label>One time (R$)<input name="one_time" inputMode="decimal" placeholder="0,00" defaultValue={Number(f.one_time) ? Number(f.one_time).toLocaleString('pt-BR') : ''} /></label>
           <label>Contrato
-            <select name="months" defaultValue={String(f.months || 12)}><option value="6">6 meses</option><option value="12">12 meses</option></select>
+            <select name="months" defaultValue={String(f.months || 12)}><option value="1">1 mês</option><option value="6">6 meses</option><option value="12">12 meses</option></select>
           </label>
           <label>Etapa
             <select name="stage" defaultValue={STAGE[f.stage] ? f.stage : 'reuniao'}>
@@ -99,8 +99,8 @@ export default async function Pipeline({ searchParams }) {
           <label>Origem / canal
             <select name="channel" required defaultValue={f.channel || ''}>
               <option value="" disabled>Escolha…</option>
-              {['Inbound', 'Outbound'].map((g) => (
-                <optgroup key={g} label={g}>{CHANNELS.filter((c) => c.group === g).map((c) => <option key={c.name}>{c.name}</option>)}</optgroup>
+              {ORIGENS.map((g) => (
+                <optgroup key={g} label={g === 'Outbound' ? 'Outbound' : `Inbound · ${g}`}>{CHANNELS.filter((c) => c.origem === g).map((c) => <option key={c.name} value={c.name}>{c.sub}</option>)}</optgroup>
               ))}
             </select>
           </label>
