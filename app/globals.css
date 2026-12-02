@@ -28,7 +28,7 @@ h3 { font-size: 14px; color: var(--muted); font-weight: 500; }
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 12px 14px 16px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .02em; font-size: 14px; }
 .brand > span:last-child small { display: block; color: var(--muted); font-weight: 500; letter-spacing: 0; font-size: 12px; }
-.brand .v4 { background: var(--red); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 15px; }
+.brand .v4-logo { width: 28px; height: 28px; display: block; flex: none; border-radius: 4px; }
 .side-nav { display: grid; gap: 2px; padding: 12px 10px; flex: 1; overflow-y: auto; align-content: start; }
 .side-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 7px; color: var(--muted); font-size: 14px; border-left: 3px solid transparent; }
 .side-nav a:hover { background: var(--panel-2); color: var(--text); }
@@ -189,7 +189,7 @@ button.link { text-transform: none; letter-spacing: 0; font-size: 12px; }
 .side-nav a { border-radius: 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; padding: 11px 12px; }
 .side-nav a.on { background: var(--red-soft); }
 .brand { font-size: 17px; }
-.brand .v4 { border-radius: 2px; }
+.brand .v4-logo { border-radius: 2px; }
 .brand > span:last-child small { font-family: 'Inter', sans-serif; text-transform: none; letter-spacing: 0; }
 .top { background: rgba(10,10,10,.9); }
 .rank { border-radius: 2px; font-family: var(--display); font-weight: 400; }

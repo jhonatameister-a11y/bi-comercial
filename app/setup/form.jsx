@@ -8,7 +8,7 @@ export default function SetupForm({ users }) {
   return (
     <div className="auth">
       <form action={action} className="card stack">
-        <div className="brand"><span className="v4">V4</span> CARVALHO &amp; CO</div>
+        <div className="brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /> CARVALHO &amp; CO</div>
         <h1>Primeiro acesso</h1>
         <p className="sub">Crie o login do administrador. Depois, cadastre os demais em “Usuários”.</p>
         {state?.error && <div className="notice err">{state.error}</div>}

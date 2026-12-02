@@ -30,7 +30,7 @@ export function Shell({ user, active, children }) {
     <div className="app">
       <aside className="side" aria-label="Menu">
         <div className="side-head">
-          <Link href="/" className="brand"><span className="v4">V4</span><span>CARVALHO &amp; CO<small>BI Comercial</small></span></Link>
+          <Link href="/" className="brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /><span>CARVALHO &amp; CO<small>BI Comercial</small></span></Link>
           <SideToggle className="in-side" label="Fechar menu" />
         </div>
         <SideNav>
@@ -50,7 +50,7 @@ export function Shell({ user, active, children }) {
       <div className="content">
         <header className="top">
           <SideToggle label="Abrir/fechar menu" />
-          <Link href="/" className="brand top-brand"><span className="v4">V4</span> BI Comercial</Link>
+          <Link href="/" className="brand top-brand"><img className="v4-logo" src="/logo-v4.png" alt="V4" width="28" height="28" /> BI Comercial</Link>
         </header>
         <main>{children}</main>
       </div>
