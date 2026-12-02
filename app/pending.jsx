@@ -35,6 +35,9 @@ export default function Pending() {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || a.target || a.hasAttribute('download')) return;
+      // Menu de seleção (SDR/closer): fecha na hora, já que a troca agora acontece sem recarregar a página.
+      const dd = a.closest('details[open]');
+      if (dd) dd.removeAttribute('open');
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
       document.documentElement.classList.add('is-saving');

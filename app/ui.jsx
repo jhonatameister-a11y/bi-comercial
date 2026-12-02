@@ -61,9 +61,9 @@ export function Shell({ user, active, children }) {
 export function MonthNav({ month, path }) {
   return (
     <div className="pill">
-      <Link href={`${path}?month=${shiftMonth(month, -1)}`} aria-label="Mês anterior">‹</Link>
+      <Link scroll={false} href={`${path}?month=${shiftMonth(month, -1)}`} aria-label="Mês anterior">‹</Link>
       <strong>{monthLabel(month)}</strong>
-      <Link href={`${path}?month=${shiftMonth(month, 1)}`} aria-label="Próximo mês">›</Link>
+      <Link scroll={false} href={`${path}?month=${shiftMonth(month, 1)}`} aria-label="Próximo mês">›</Link>
     </div>
   );
 }
