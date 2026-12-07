@@ -107,8 +107,9 @@ const Av = ({ u }) => (
   <span className="goal-av">{u.photo ? <img src={u.photo} alt="" style={{ objectPosition: `${(u.photo_pos || '50 50').split(' ')[0]}% ${(u.photo_pos || '50 50').split(' ')[1]}%` }} /> : u.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
 );
 
-// Card individual: valor / meta, % da meta, barra, feito hoje e quanto falta por dia útil.
-function ICard({ label, v, goal, today, left, rate, rateGoal, note, fmt = num }) {
+// Card individual: valor / meta, % da meta, barra, gap para o pace de hoje e quanto falta por dia útil.
+// Gap = ideal até o fim de hoje (meta × dias úteis até hoje ÷ dias úteis do mês) − realizado.
+function ICard({ label, v, goal, today, left, pace = 1, rate, rateGoal, note, fmt = num }) {
   if (rate !== undefined) {
     const ok = rateGoal ? rate >= rateGoal : null;
     return (
@@ -121,12 +122,14 @@ function ICard({ label, v, goal, today, left, rate, rateGoal, note, fmt = num })
   }
   const p = goal ? v / goal : null;
   const falta = Math.max((goal || 0) - v, 0);
+  const gapRaw = (goal || 0) * pace - v;
+  const gap = fmt === num ? Math.ceil(gapRaw - 1e-9) : Math.round(gapRaw);
   return (
     <div className="card ic">
       <div className="ic-h"><span>{label}</span>{p != null && <b>{pctf(p)}</b>}</div>
       <div className={`ic-n${fmt === num ? '' : ' money'}`}>{fmt(v)}{goal ? <small> / {fmt(goal)}</small> : null}</div>
       <div className="ic-bar"><i style={{ width: `${Math.min((p || 0) * 100, 100)}%` }} /></div>
-      <div className="ic-f"><span className="ic-today">hoje: {fmt(today)}</span>{goal ? <span>faltam <b>{fmt(falta)}</b> · <b>{fmt === num ? (falta / Math.max(left, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : fmt(falta / Math.max(left, 1))}</b>/dia</span> : <span>sem meta</span>}</div>
+      <div className="ic-f">{goal ? (gap > 0 ? <span className="ic-today" title={`Feito hoje: ${fmt(today)}`}>gap hoje: <b>{fmt(gap)}</b></span> : <span className="ic-today ok" title={`Feito hoje: ${fmt(today)}`}>✓ no pace</span>) : <span className="ic-today">hoje: {fmt(today)}</span>}{goal ? <span>faltam <b>{fmt(falta)}</b> · <b>{fmt === num ? (falta / Math.max(left, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : fmt(falta / Math.max(left, 1))}</b>/dia</span> : <span>sem meta</span>}</div>
     </div>
   );
 }
@@ -138,6 +141,7 @@ function Individual({ d, list, sp, month, cal }) {
   const href = (q) => `/pre-vendas?${new URLSearchParams({ month, ...q })}`;
   const today = todayBR();
   const left = cal.days.filter((x) => x >= today).length;
+  const pace = cal.days.length ? cal.days.filter((x) => x <= today).length / cal.days.length : 1;
   const todayOf = (u) => (d.entries || []).find((e) => e.user_id === u.id && e.date === today) || {};
   const stats = (u) => {
     const r = d.byUser[u.id] || {};
@@ -166,11 +170,11 @@ function Individual({ d, list, sp, month, cal }) {
               </details>
             </div>
             <div className="grid ic-grid seven">
-              <ICard label="Leads abertos" v={s.leads} goal={g.leads} today={t.leads || 0} left={left} />
-              <ICard label="Total de ligações" v={s.lig} goal={g.ligacoes} today={t.ligacoes || 0} left={left} />
-              <ICard label="Ligações conectadas" v={s.con} goal={g.conexoes} today={t.conexoes || 0} left={left} />
-              <ICard label="Reuniões marcadas" v={s.rm} goal={g.rm} today={t.rm || 0} left={left} />
-              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={t.rr || 0} left={left} />
+              <ICard label="Leads abertos" v={s.leads} goal={g.leads} today={t.leads || 0} left={left} pace={pace} />
+              <ICard label="Total de ligações" v={s.lig} goal={g.ligacoes} today={t.ligacoes || 0} left={left} pace={pace} />
+              <ICard label="Ligações conectadas" v={s.con} goal={g.conexoes} today={t.conexoes || 0} left={left} pace={pace} />
+              <ICard label="Reuniões marcadas" v={s.rm} goal={g.rm} today={t.rm || 0} left={left} pace={pace} />
+              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={t.rr || 0} left={left} pace={pace} />
               <ICard label="Conectada p/ marcada" rate={s.marRate} rateGoal={gMar} note={gMar ? (s.marRate >= gMar ? 'acima da meta' : 'abaixo da meta') : `${num(s.rm)} de ${num(s.con)} conexões`} />
               {(() => { const ns = s.r.noshow || 0, over = g.noshow && ns > g.noshow; return (
                 <div className={`card ic${over ? ' ic-bad' : ''}`}>
@@ -225,6 +229,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
   const href = (q) => `/closer?${new URLSearchParams({ month, ...q })}`;
   const today = todayBR();
   const left = cal.days.filter((x) => x >= today).length;
+  const pace = cal.days.length ? cal.days.filter((x) => x <= today).length / cal.days.length : 1;
   const stats = (u) => {
     const r = d.byUser[u.id] || {};
     // Com a Base de Negociações preenchida no mês, o SAL de cada closer vem de lá (reunião acontecida).
@@ -261,11 +266,11 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
               </details>
             </div>
             <div className="grid ic-grid">
-              <ICard label="Caixa M1" v={s.ot} goal={g.faturamento} today={s.otHoje} left={left} fmt={brl} />
-              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={d.sal?.has ? d.sal.byUserDay[`${sel.id}|${today}`] || 0 : t.rr || 0} left={left} />
-              <ICard label="Vendas" v={s.vendas} goal={g.vendas} today={s.vHoje} left={left} />
+              <ICard label="Caixa M1" v={s.ot} goal={g.faturamento} today={s.otHoje} left={left} pace={pace} fmt={brl} />
+              <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={d.sal?.has ? d.sal.byUserDay[`${sel.id}|${today}`] || 0 : t.rr || 0} left={left} pace={pace} />
+              <ICard label="Vendas" v={s.vendas} goal={g.vendas} today={s.vHoje} left={left} pace={pace} />
               <ICard label="Conversão" rate={s.conv} note={`${num(s.vendas)} vendas ÷ ${num(s.rr)} realizadas`} />
-              <ICard label="Recomendações" v={s.rec} goal={g.recomendacoes} today={t.recomendacoes || 0} left={left} />
+              <ICard label="Recomendações" v={s.rec} goal={g.recomendacoes} today={t.recomendacoes || 0} left={left} pace={pace} />
               <ICard label="No-show" rate={s.rr + s.ns ? s.ns / (s.rr + s.ns) : null} note={`${num(s.ns)} no-shows das reuniões`} />
             </div>
             <div className="grid ic-grid">

@@ -452,6 +452,8 @@ tfoot td, tr.total td { font-weight: 700; background: #111; }
 .ic-f { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; color: var(--muted); }
 .ic-f b { color: #ddd; }
 .ic-today { color: #e5141e; }
+.ic-today b { color: #ff4d55; }
+.ic-today.ok { color: #2ee59d; }
 .ic-note { font-size: 11px; font-weight: 600; color: var(--muted); }
 .ic-note.bad { color: #f5b83d; } .ic-note.good { color: #2ee59d; }
 .sdr-funnel { padding: 18px; }
