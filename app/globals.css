@@ -397,6 +397,10 @@ tfoot td, tr.total td { font-weight: 700; background: #111; }
 /* Cabeçalho das páginas */
 .head h1 { font-size: 34px; }
 .head .sub { font-size: 12.5px; }
+.month-pct { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.month-pct b { color: var(--text); font-weight: 600; }
+.month-bar { width: 72px; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.month-bar > span { display: block; height: 100%; background: var(--red); }
 .pill { border-radius: 8px; background: #0f0f0f; }
 
 /* Avisos */

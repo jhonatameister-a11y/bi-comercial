@@ -95,6 +95,15 @@ export default async function Dashboard({ searchParams }) {
         <div>
           <h1>Dash V4 Carvalho</h1>
           <div className="sub">Dia útil {cal.elapsed} de {cal.total} · faltam {cal.remaining} dias úteis</div>
+          {cal.total > 0 && (() => {
+            const pct = Math.round((cal.elapsed / cal.total) * 100);
+            return (
+              <div className="month-pct" title={`${pct}% dos dias úteis do mês já passaram`}>
+                <span className="month-bar"><span style={{ width: `${pct}%` }} /></span>
+                <span><b>{pct}%</b> do mês · faltam <b>{100 - pct}%</b></span>
+              </div>
+            );
+          })()}
         </div>
         <MonthNav month={month} path="/" />
       </div>
