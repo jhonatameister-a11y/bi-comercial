@@ -1,6 +1,6 @@
 import { requireUser } from '@/lib/auth';
 import { loadMonth } from '@/lib/data';
-import { ROLES, brl, calendar, num, pctf, todayBR, validMonth } from '@/lib/calc';
+import { ROLES, brl, caixa, calendar, num, pctf, todayBR, validMonth } from '@/lib/calc';
 import Link from 'next/link';
 import { MonthNav, Shell } from './ui';
 
@@ -240,9 +240,10 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
     const com = ot + mine.reduce((a, x) => a + Number(x.recurring || 0) * (x.months || 0), 0);
     const sem = ot + mine.reduce((a, x) => a + Number(x.recurring || 0), 0);
     const hoje = mine.filter((x) => x.date === today);
-    return { r, rr, ns, vendas: mine.length, ot, com, sem, prop: r.propostas || 0, rec: r.recomendacoes || 0,
+    const cx = mine.reduce((a, x) => a + caixa(x), 0);
+    return { r, rr, ns, vendas: mine.length, ot, cx, com, sem, prop: r.propostas || 0, rec: r.recomendacoes || 0,
       ticket: mine.length ? ot / mine.length : null, conv: rr ? mine.length / rr : null,
-      vHoje: hoje.length, otHoje: hoje.reduce((a, x) => a + Number(x.one_time || 0), 0) };
+      vHoje: hoje.length, cxHoje: hoje.reduce((a, x) => a + caixa(x), 0) };
   };
   const todayE = (u) => (d.entries || []).find((e) => e.user_id === u.id && e.date === today) || {};
   return (
@@ -266,7 +267,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
               </details>
             </div>
             <div className="grid ic-grid">
-              <ICard label="Caixa M1" v={s.ot} goal={g.faturamento} today={s.otHoje} left={left} pace={pace} fmt={brl} />
+              <ICard label="Caixa M1" v={s.cx} goal={g.faturamento} today={s.cxHoje} left={left} pace={pace} fmt={brl} />
               <ICard label="Reuniões realizadas" v={s.rr} goal={g.rr} today={d.sal?.has ? d.sal.byUserDay[`${sel.id}|${today}`] || 0 : t.rr || 0} left={left} pace={pace} />
               <ICard label="Vendas" v={s.vendas} goal={g.vendas} today={s.vHoje} left={left} pace={pace} />
               <ICard label="Conversão" rate={s.conv} note={`${num(s.vendas)} vendas ÷ ${num(s.rr)} realizadas`} />
@@ -296,7 +297,7 @@ function CloserIndividual({ d, list, sp, month, cal, gerRR, gerNS }) {
                   <tr key={u.id}>
                     <td><Link scroll={false} href={href({ view: 'individual', closer: u.id })} className="cmp-u"><Av u={u} />{u.name}</Link></td>
                     <td>{num(s.rr)}</td><td>{num(s.prop)}</td><td>{num(s.vendas)}{g.vendas ? <small> / {num(g.vendas)}</small> : null}</td><td>{pctf(s.conv)}</td>
-                    <td>{brl(s.ot)}{g.faturamento ? <small> / {brl(g.faturamento)}</small> : null}</td><td>{s.ticket == null ? '—' : brl(s.ticket)}</td>
+                    <td>{brl(s.cx)}{g.faturamento ? <small> / {brl(g.faturamento)}</small> : null}</td><td>{s.ticket == null ? '—' : brl(s.ticket)}</td>
                     <td>{num(s.rec)}{g.recomendacoes ? <small> / {num(g.recomendacoes)}</small> : null}</td><td>{num(s.ns)}</td><td>{brl(s.com)}</td>
                   </tr>
                 );
@@ -384,7 +385,7 @@ export async function PeoplePage({ searchParams, kind }) {
         const ids = new Set(list.map((u) => u.id));
         const ger = new Set(d.users.filter((u) => u.role === 'gerente').map((u) => u.id));
         const byDay = {};
-        for (const x of d.sales) if (ids.has(x.closer_id)) { const o = (byDay[x.date] ||= {}); o.vendas = (o.vendas || 0) + 1; o.caixa = (o.caixa || 0) + Number(x.one_time || 0); }
+        for (const x of d.sales) if (ids.has(x.closer_id)) { const o = (byDay[x.date] ||= {}); o.vendas = (o.vendas || 0) + 1; o.caixa = (o.caixa || 0) + caixa(x); }
         if (d.sal?.has) { for (const k of Object.keys(d.sal.byUserDay)) { const [uid, dt] = k.split('|'); if (ids.has(Number(uid))) { const o = (byDay[dt] ||= {}); o.rr = (o.rr || 0) + d.sal.byUserDay[k]; } } }
         else for (const e of d.entries || []) if (!ger.has(e.user_id)) { const o = (byDay[e.date] ||= {}); o.rr = (o.rr || 0) + (e.rr || 0); }
         const goal = (k) => list.reduce((a, u) => a + (d.goals[u.id]?.[k] || 0), 0);
